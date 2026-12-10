@@ -11,6 +11,10 @@ skills-lock.json
 .DS_Store
 Thumbs.db
 
+# 本地工具产物目录
+out/
+.v2c/
+
 # 环境变量（内含令牌，严禁提交）
 .env
 
