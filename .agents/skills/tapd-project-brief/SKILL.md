@@ -10,7 +10,7 @@ metadata:
 ## 0. 职责边界（先读）
 
 - **本 skill 只负责一件事**：只读聚合一个 TAPD 项目的现状，输出 Markdown 摘要。
-- 遇到写意图（创建需求/缺陷/任务、改状态、归档纪要）或"查我的待办"，**不要在本 skill 里执行**：说明本 skill 只读，并提示用户交给 `tapd-router` 重新路由。
+- 遇到写意图（创建需求/缺陷/任务、改状态、归档纪要）或"查我的待办"，**不要在本 skill 里执行**：说明本 skill 只读，并提示用户交给 `tapd-go` 重新路由。
 - **本 skill 依赖 `mcp__tapd__*` 工具**。TAPD 域默认只挂载 8 个域（workspace / iteration / user / story / bug / task / comment / utility）；数量统计等工具即在这些默认域内，但如某工具提示未挂载/未授权，先执行 `tapd_discover_tools` 激活对应域（如 `story`、`bug`、`task`）再重试。
 - **只读、零风险**：本 skill 不会新增、修改、删除任何 TAPD 数据；可放心执行。
 - 全程中文输出。
