@@ -13,8 +13,24 @@
   R4 description       description 字段存在且非空
   R5 section-order     正文的二级标题编号集合恰为期望集合、无重复且按序出现（代码块内标题不计）
   R6 readme-sync       README.md / README.en.md 的 skill 表格与实际目录名双向一致
+  R7 version-bump      每次内容变更都必须在该提交里把 metadata.version 提升到
+                       严格大于「变更起点」版本号（相等 = 没 bump，变小 = 降级，
+                       两者都报错）。变更起点 = **该提交的第一父提交**。
+                       **判定口径两条路径相同**：每个提交各自与自己的第一父提交比较。
+                       **覆盖范围两条路径不同**：
+                         - push 到 main：检查「自最近一个发布 tag 起的全部提交」；
+                           **仓库没有 tag 时退化为只检查 HEAD**（更早的提交不会被校验）；
+                         - PR（HEAD 是合并提交）：检查 PR 独有的每个提交
+                           （git log --format=%H HEAD^2 --not HEAD^1）。
+                       因此同一个**被检查到的**提交在两条路径下判定完全相同；
+                       但「未发布区间里更早的违规提交」在 push 路径下是否被覆盖，
+                       取决于有没有 tag。
+                       PR 的合并提交额外要求：合并结果不得低于 base 分支 tip
+                       （HEAD^1）已有的版本。
+                       比对的是提交内容（git show <commit>:<路径>），不是工作区文件，
+                       保证本地与 CI 语义一致、可复现。
 
-退出码：0 = 全部通过；1 = 存在不通过项。
+退出码：0 = 全部通过；1 = 存在不通过项，或 R7 无法确定变更起点（环境异常）。
 
 用法：
     python .github/scripts/validate_skills.py
@@ -22,7 +38,9 @@
 
 from __future__ import annotations
 
+import os
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -438,6 +456,251 @@ def check_readmes(actual_names: set[str]) -> list[Failure]:
 
 
 # --------------------------------------------------------------------------
+# R7：内容变更必须同步 bump metadata.version
+# --------------------------------------------------------------------------
+
+def _normalize_newlines(data: bytes) -> bytes:
+    """归一化行尾：CRLF → LF。
+
+    工作区文件在 Windows 上通常是 CRLF，而 git 历史里是 LF；
+    不归一化会把纯行尾差异误判成“内容变更”。
+    """
+    return data.replace(b"\r\n", b"\n")
+
+
+def _git(args: list[str]):
+    """执行一条 git 命令；git 不可用或执行失败时返回 None。"""
+    try:
+        return subprocess.run(
+            ["git", *args],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            check=False,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def _warn(message: str) -> None:
+    """输出一条警告：stderr 文本 + （在 GitHub Actions 中）workflow 注解。
+
+    注解形如 `::warning::<message>`，会在 CI 日志里高亮显示；
+    非 CI 环境只输出 stderr 文本，避免污染本地输出。
+    """
+    print(f"WARN {message}", file=sys.stderr)
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::warning::{message}")
+
+
+def _git_show(rev: str, rel_path: str) -> bytes | None:
+    """取某个提交下的文件内容；文件在该提交中不存在时返回 None。"""
+    proc = _git(["show", f"{rev}:{rel_path}"])
+    if proc is None or proc.returncode != 0:
+        return None
+    return proc.stdout
+
+
+def _extract_version(text: str) -> str | None:
+    """从 SKILL.md 文本中取出 metadata.version；解析失败时返回 None。"""
+    fm_lines, _body, fm_errors = split_frontmatter(text)
+    if fm_errors or fm_lines is None:
+        return None
+    _top, nested, parse_errors = parse_frontmatter(fm_lines)
+    if parse_errors:
+        return None
+    raw = nested.get("metadata", {}).get("version")
+    if raw is None:
+        return None
+    return unquote(raw)
+
+
+def _version_key(version: str) -> tuple[int, ...]:
+    """把版本号转成可逐段比较的整数元组。
+
+    规则：去掉开头的 'v'，按 '.' 拆段，每段取其中的数字（没有数字按 0），
+    缺位补 0 —— 因此 'v1.2'、'1.2.0'、'1.2.0.0' 视为同一个版本。
+    """
+    text = version.strip()
+    if text[:1] in ("v", "V"):
+        text = text[1:]
+    parts: list[int] = []
+    for chunk in text.split("."):
+        digits = "".join(ch for ch in chunk if ch.isdigit())
+        parts.append(int(digits) if digits else 0)
+    while len(parts) < 3:
+        parts.append(0)
+    return tuple(parts)
+
+
+def _compare_versions(left: str, right: str) -> int:
+    """比较两个版本号：左 < 右 返回 -1，相等返回 0，左 > 右 返回 1。"""
+    a = _version_key(left)
+    b = _version_key(right)
+    for x, y in zip(a, b):
+        if x != y:
+            return -1 if x < y else 1
+    return 0
+
+
+def _head_parents(head: str) -> list[str]:
+    """返回 HEAD 的父提交列表（空列表表示不是合并提交）。"""
+    proc = _git(["rev-list", "--parents", "-n", "1", head])
+    if proc is None or proc.returncode != 0:
+        return []
+    tokens = proc.stdout.decode("utf-8", "replace").split()
+    return tokens[1:]
+
+
+def _first_parent(commit: str) -> str | None:
+    """返回某个提交的第一父提交；根提交（无父）返回 None。"""
+    parents = _head_parents(commit)
+    return parents[0] if parents else None
+
+
+def _pr_only_commits(head: str) -> list[str]:
+    """列出 PR 独有的提交：HEAD^2（PR 分支）可达、但 HEAD^1（base 分支）不可达。"""
+    proc = _git(["log", "--format=%H", f"{head}^2", "--not", f"{head}^1"])
+    if proc is None or proc.returncode != 0:
+        return []
+    return [c for c in proc.stdout.decode("utf-8", "replace").split() if c]
+
+
+def _push_change_commits(head: str) -> tuple[list[str], str]:
+    """列出 push 到 main 时的变更提交。
+
+    以**上一个发布 tag**作为"已发布"的边界，取其后的全部提交；
+    **仓库没有 tag 时退化为只检查 HEAD**（更早的提交不会被校验）。
+
+    返回 (提交列表, 模式)：
+      - "tag-range"   ：取到了 tag 且其后的提交非空；
+      - "tag-at-head" ：HEAD 本身就是最近一个发布 tag（未发布区间为空）；
+      - "no-tag"      ：仓库里没有可用的发布 tag，只检查 HEAD。
+    """
+    tag = _git(["describe", "--tags", "--abbrev=0"])
+    tagname = ""
+    if tag is not None and tag.returncode == 0:
+        tagname = tag.stdout.decode("utf-8", "replace").strip()
+    if tagname:
+        proc = _git(["log", "--format=%H", f"{tagname}..{head}"])
+        if proc is not None and proc.returncode == 0:
+            commits = [c for c in proc.stdout.decode("utf-8", "replace").split() if c]
+            if commits:
+                return commits, "tag-range"
+        return [head], "tag-at-head"
+    return [head], "no-tag"
+
+
+def _version_at(rev: str, rel_path: str) -> str | None:
+    """取某个提交下该文件的 metadata.version；文件不存在或解析不出时返回 None。"""
+    raw = _git_show(rev, rel_path)
+    if raw is None:
+        return None
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+    return _extract_version(text)
+
+
+def check_version_bump(
+    skill_dir: Path, commit: str, baseline: str, head: str
+) -> tuple[list[Failure], str | None]:
+    """R7：内容相对「变更起点」有差异时，当前 metadata.version 必须**严格大于**基线版本。
+
+    - 被检查的提交：push 路径为本次推送涉及的提交；PR 路径为 PR 独有的每个提交。
+    - 变更起点（基线）：该提交的**第一父提交**。两条路径判定口径完全一致。
+    - 比较的是**提交内容**（`git show <commit>:<路径>`），不是工作区文件，
+      这样本地与 CI 语义一致、结果可复现。
+
+    返回 (失败列表, 跳过原因)；跳过时失败列表为空、不报错。
+    """
+    skill_md = skill_dir / "SKILL.md"
+    rel = skill_md.relative_to(REPO_ROOT).as_posix()
+
+    current_raw = _git_show(commit, rel)
+    if current_raw is None:
+        return [], "文件不在该提交中（新增文件）"
+
+    try:
+        current_text = current_raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return [], "该提交中的文件无法按 UTF-8 解码"
+
+    current_version = _extract_version(current_text)
+    if current_version is None:
+        return [], "该提交中的文件解析不出 metadata.version"
+
+    baseline_raw = _git_show(baseline, rel)
+    if baseline_raw is None:
+        return [], "变更起点处不存在该文件（新增文件）"
+
+    try:
+        baseline_text = baseline_raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return [], "变更起点提交中的文件无法按 UTF-8 解码"
+
+    baseline_version = _extract_version(baseline_text)
+    if baseline_version is None:
+        return [], "变更起点提交中的文件解析不出 metadata.version"
+
+    failures: list[Failure] = []
+
+    # 违规提交早于当前 HEAD 时，后续提交不会消除它 —— 明确给出修正方式
+    late_hint = ""
+    if commit != head:
+        late_hint = (
+            "；该提交早于当前 HEAD，后续提交不会消除这条违规，"
+            "需 rebase / squash 修正该提交或撤销该改动"
+        )
+
+    # 内容相对变更起点有差异 → 版本号必须严格变大（相等 = 没 bump，变小 = 降级）
+    if _normalize_newlines(current_raw) != _normalize_newlines(baseline_raw):
+        order = _compare_versions(current_version, baseline_version)
+        if order == 0:
+            failures.append(
+                Failure(
+                    "R7",
+                    rel,
+                    f"提交 {commit[:8]} 的内容相对变更起点（{baseline_version}）有变更，"
+                    f"但 metadata.version 仍为 {current_version}；"
+                    f"请把 metadata.version 提升到 > {baseline_version}"
+                    "（每次内容变更都必须在该提交里把版本抬上去）" + late_hint,
+                )
+            )
+        elif order < 0:
+            failures.append(
+                Failure(
+                    "R7",
+                    rel,
+                    f"提交 {commit[:8]} 的 metadata.version 被降级：变更起点 {baseline_version} → 当前 {current_version}；"
+                    f"当前版本号必须严格大于变更起点版本号（请提升到 > {baseline_version}）" + late_hint,
+                )
+            )
+
+    return failures, None
+
+
+def check_merge_downgrade(head: str, first_parent: str, rel_path: str) -> Failure | None:
+    """R7（合并提交专用）：合并结果不得低于 base 分支 tip（HEAD^1）已有的版本。
+
+    PR 场景下 base 分支可能已经 bump 过更高的版本，若 PR 从更旧的点分叉并沿用
+    较低版本号，合并后会造成版本回退 —— 这里必须拦下。
+    """
+    current_version = _version_at(head, rel_path)
+    tip_version = _version_at(first_parent, rel_path)
+    if current_version is None or tip_version is None:
+        return None
+    if _compare_versions(current_version, tip_version) < 0:
+        return Failure(
+            "R7",
+            rel_path,
+            f"合并结果（{current_version}）低于 base 分支 tip（{tip_version}）的版本；"
+            f"合并后不得低于 base 分支已有版本（请提升到 >= {tip_version}）",
+        )
+    return None
+
+
+# --------------------------------------------------------------------------
 # 入口
 # --------------------------------------------------------------------------
 
@@ -458,8 +721,98 @@ def main() -> int:
         failures.extend(check_skill(skill_dir))
     failures.extend(check_readmes(actual_names))
 
+    # ---- R7：内容相对「变更起点」有差异时，版本号必须严格大于变更起点版本 ----
+    head_sha = _git(["rev-parse", "--verify", "--quiet", "HEAD"])
+    head = head_sha.stdout.decode("utf-8", "replace").strip() if (
+        head_sha is not None and head_sha.returncode == 0
+    ) else None
+
+    # 每个 skill 的统计：checked = 有多少个「skill×提交」组合真正做了判定
+    stats: dict[str, dict[str, int]] = {
+        d.name: {"checked": 0, "skipped": 0} for d in skill_dirs
+    }
+    r7_skipped: list[tuple[str, str]] = []
+    r7_env_error: str | None = None
+    mode = "none"
+
+    if head is None:
+        r7_env_error = "仓库没有提交历史（无法确定 HEAD）"
+    else:
+        parents = _head_parents(head)
+        is_merge = len(parents) >= 2
+        # 变更提交集合：PR = PR 独有的每个提交；push = 自最近发布 tag 起的全部提交
+        # （无 tag 时退化为只检查 HEAD）
+        if is_merge:
+            commits = _pr_only_commits(head)
+            mode = "pr-only"
+        else:
+            commits, mode = _push_change_commits(head)
+
+        for commit in commits:
+            baseline = _first_parent(commit)
+            if baseline is None:
+                r7_env_error = (
+                    f"无法确定提交 {commit[:8]} 的父提交（变更起点）。"
+                    "若为浅克隆（git clone --depth 1），请先 `git fetch --unshallow`"
+                    "（或 `git fetch --depth=50`）补全历史后重试；CI 侧已配置 fetch-depth: 0"
+                )
+                break
+            for skill_dir in skill_dirs:
+                skill_failures, skip_reason = check_version_bump(
+                    skill_dir, commit, baseline, head
+                )
+                failures.extend(skill_failures)
+                if skip_reason is None:
+                    stats[skill_dir.name]["checked"] += 1
+                else:
+                    stats[skill_dir.name]["skipped"] += 1
+                    rel = (skill_dir / "SKILL.md").relative_to(REPO_ROOT).as_posix()
+                    r7_skipped.append((rel, skip_reason))
+
+        # 合并提交（PR）：额外要求合并结果不得低于 base 分支 tip（HEAD^1）的版本
+        if r7_env_error is None and is_merge:
+            for skill_dir in skill_dirs:
+                rel = (skill_dir / "SKILL.md").relative_to(REPO_ROOT).as_posix()
+                failure = check_merge_downgrade(head, parents[0], rel)
+                if failure is not None:
+                    failures.append(failure)
+
+    checked_skills = sum(1 for s in stats.values() if s["checked"] > 0)
+    skipped_skills = sum(1 for s in stats.values() if s["checked"] == 0 and s["skipped"] > 0)
+
     print(f"校验 skill 目录：{SKILLS_DIR.as_posix()}")
-    print(f"共检查 {len(skill_dirs)} 个 skill，规则 6 条")
+    print(f"共检查 {len(skill_dirs)} 个 skill，规则 7 条")
+
+    # 跳过必须打醒目提示（stderr + GitHub Actions 注解），避免"看起来检查过了"的误解
+    if r7_env_error is not None:
+        _warn(f"[R7] 无法确定变更起点：{r7_env_error}")
+    else:
+        if mode == "no-tag":
+            _warn(
+                "[R7] 未检测到发布 tag，本次只检查 HEAD"
+                "（未发布区间内更早的提交不会被校验；发布前打 tag 可缩小检查区间）"
+            )
+        elif mode == "tag-at-head":
+            _warn(
+                "[R7] HEAD 与最近的发布 tag 相同（未发布区间为空），本次只检查 HEAD"
+            )
+        seen: set[tuple[str, str]] = set()
+        for rel, reason in r7_skipped:
+            if (rel, reason) in seen:
+                continue
+            seen.add((rel, reason))
+            _warn(f"[R7] skipped: {rel}: {reason}（本次未对该文件做版本 bump 校验）")
+
+    if r7_env_error is not None:
+        print("", file=sys.stderr)
+        print(
+            f"FAIL [R7] {SKILLS_DIR.as_posix()}: {r7_env_error}；"
+            "无法确定变更起点，无法校验版本号是否 bump",
+            file=sys.stderr,
+        )
+        print("", file=sys.stderr)
+        print("校验失败：1 项不通过（R7 环境异常）", file=sys.stderr)
+        return 1
 
     if failures:
         print("")
@@ -469,9 +822,17 @@ def main() -> int:
         print(f"校验失败：{len(failures)} 项不通过", file=sys.stderr)
         return 1
 
+    if checked_skills == 0:
+        base_note = "R7 未做任何版本 bump 校验（全部跳过）"
+    else:
+        base_note = (
+            f"R7 版本号基线比较（已校验 {checked_skills} 个 skill"
+            + (f"，跳过 {skipped_skills} 个" if skipped_skills else "")
+            + "）"
+        )
     print(
         "校验通过：R1 frontmatter / R2 name / R3 version / R4 description / "
-        "R5 章节顺序 / R6 README 一致性"
+        f"R5 章节顺序 / R6 README 一致性 / {base_note}"
     )
     return 0
 

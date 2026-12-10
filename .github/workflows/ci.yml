@@ -20,6 +20,9 @@ jobs:
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
+        with:
+          # R7 需要与上一提交比对内容与版本号，必须拿到完整 git 历史
+          fetch-depth: 0
 
       - name: 准备 Python
         uses: actions/setup-python@v5
@@ -27,4 +30,6 @@ jobs:
           python-version: '3.12'
 
       - name: 校验 SKILL.md 结构与 README 一致性
+        # R7 的跳过提示会写到 stderr，并在 CI 中输出 `::warning::` 注解，
+        # 两者的内容都会出现在本步骤日志里（Actions 默认同时捕获 stdout 与 stderr）。
         run: python .github/scripts/validate_skills.py
