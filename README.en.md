@@ -36,7 +36,7 @@ Please install the TAPD Agent Skills for me. Follow these steps exactly:
 
 ### Other Options (Optional)
 
-- Single skill only: `npx skills add kangmoluli/tapd-kit --skill tapd-router -y`
+- Single skill only: `npx skills add kangmoluli/tapd-kit --skill tapd-go -y`
 - Current project only: `npx skills add kangmoluli/tapd-kit --skill '*' -a '*' -y`
 - A specific agent: `npx skills add kangmoluli/tapd-kit --skill '*' -a zcode -y`
 - List installed skills: `npx skills list`
@@ -45,7 +45,7 @@ Please install the TAPD Agent Skills for me. Follow these steps exactly:
 
 | Name | What it does |
 | --- | --- |
-| `tapd-router` | Detects your intent and delegates to the right skill — no need to name it |
+| `tapd-go` | Detects your intent and delegates to the right skill — no need to name it |
 | `tapd-meeting-archive` | Archives meeting minutes and attachments to a project |
 | `tapd-project-brief` | Summarizes a project's status and risks |
 | `tapd-my-todo` | Aggregates your to-dos and overdue items across projects |
