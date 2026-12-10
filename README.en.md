@@ -46,15 +46,15 @@ Please install the TAPD Agent Skills for me. Follow these steps exactly:
 | Name | What it does |
 | --- | --- |
 | `tapd-go` | Detects your intent and delegates to the right skill — no need to name it |
-| `tapd-meeting-archive` | Archives meeting minutes and attachments to a project |
-| `tapd-project-brief` | Summarizes a project's status and risks |
-| `tapd-my-todo` | Aggregates your to-dos and overdue items across projects |
-| `tapd-workitem-create` | Creates a story, bug or task in a standard way |
-| `tapd-iteration-plan` | Creates iterations, assigns stories and tracks progress |
-| `tapd-timesheet` | Queries, summarizes and enters timesheets |
-| `tapd-cross-search` | Searches across stories, bugs, tasks and Wiki |
-| `tapd-doc-sync` | Syncs local files with TAPD Wiki / documents |
-| `tapd-batch-update` | Bulk updates and cleanup, with a preview before writing |
+| `meeting-archive` | Archives meeting minutes and attachments to a project |
+| `project-brief` | Summarizes a project's status and risks |
+| `my-todo` | Aggregates your to-dos and overdue items across projects |
+| `workitem-create` | Creates a story, bug or task in a standard way |
+| `iteration-plan` | Creates iterations, assigns stories and tracks progress |
+| `timesheet` | Queries, summarizes and enters timesheets |
+| `cross-search` | Searches across stories, bugs, tasks and Wiki |
+| `doc-sync` | Syncs local files with TAPD Wiki / documents |
+| `batch-update` | Bulk updates and cleanup, with a preview before writing |
 
 ## Quick Start
 
