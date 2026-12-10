@@ -10,7 +10,7 @@ metadata:
 ## 0. 职责边界（先读）
 
 - **本 skill 只负责一件事**：创建**单条**需求 / 缺陷 / 任务（story / bug / task）。批量导入、更新已有项、归档纪要、查待办等不在此职责内。
-- 遇到非本职责的意图（例如"把这次会议归档""列出我的待办""项目现在什么情况"），说明并提示用户交给 `tapd-router` 重新路由到对应 skill。
+- 遇到非本职责的意图（例如"把这次会议归档""列出我的待办""项目现在什么情况"），说明并提示用户交给 `tapd-go` 重新路由到对应 skill。
 - **本 skill 依赖 `mcp__tapd__*` 工具**。TAPD 域默认只挂载 8 个域（workspace / iteration / user / story / bug / task / comment / utility）；创建类工具即在默认域内。若提示未挂载/未授权，先执行 `tapd_discover_tools` 激活 `story` / `bug` / `task` / `user` 域再重试。
 - **写操作要保守**：遵守「先读后写 + 关键写操作向用户确认」——必填校验、查重、负责人校验、用户确认、创建、回读，一步不省。
 - 全程中文输出。
@@ -42,7 +42,7 @@ metadata:
    - story：`mcp__tapd__tapd_get_stories`（workspace_id, name=标题）
    - bug：`mcp__tapd__tapd_get_bugs`（workspace_id, title=标题）
    - task：`mcp__tapd__tapd_get_tasks`（workspace_id, name=标题）
-   - 命中高度相似项 → 列出候选并询问用户是"仍要新建"还是交给 `tapd-router` 走更新流程；未命中再继续。
+   - 命中高度相似项 → 列出候选并询问用户是"仍要新建"还是交给 `tapd-go` 走更新流程；未命中再继续。
 6. **描述转 HTML**（按需）：描述含 Markdown 结构时调 `mcp__tapd__tapd_md_to_html` 得 `html`，创建时传 `description=html` 且 `raw_html: true`；否则直接传 Markdown，由创建工具自动转换。`workspace_id` 传入以校验 `@昵称`（未命中降级进 warnings，不阻断）。
 7. **向用户确认**：展示「类型 / 标题 / 项目 / 迭代 / 负责人 / 优先级或严重度 / 查重结果」，得到确认后再创建。**TAPD_NICK_NAME 未配置时创建会报"创建人未配置"**：此时提示用户配置环境变量或显式指定 `creator`，不要反复重试。
 8. **创建**（写操作）：
@@ -76,6 +76,6 @@ metadata:
 
 - **先读后写 + 关键写操作确认**：第 3 步的查重、负责人校验、用户确认不可跳过；创建后必须回读。
 - 工具的默认负责人/创建人取自 `TAPD_NICK_NAME`，未配置会直接报错——这是最常见的失败原因，优先排查它。
-- 一条工作项一次创建调用；批量创建不在本 skill 范围，提示交给 `tapd-router` 重新路由。
+- 一条工作项一次创建调用；批量创建不在本 skill 范围，提示交给 `tapd-go` 重新路由。
 - 标题相似但内容不同时不要自动去重，交给用户判断。
 - 只读SKILL（如 project-brief / my-todo）与此写操作 skill 的职责不可混用；用户要"先看看现状再决定建什么"时，应提示分两次路由。
