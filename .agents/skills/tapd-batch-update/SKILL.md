@@ -10,7 +10,7 @@ metadata:
 ## 0. 职责边界（先读）
 
 - **本 skill 只负责一件事**：对已存在的 story / bug / task 按筛选条件做**批量字段更新**与数据规整。
-- 遇到非本职责的意图（例如"建工作项""解读项目现状""查我的待办""同步文档"），**不要在本 skill 里硬做**：说明并提示用户交给 `tapd-router` 重新路由到对应 skill。
+- 遇到非本职责的意图（例如"建工作项""解读项目现状""查我的待办""同步文档"），**不要在本 skill 里硬做**：说明并提示用户交给 `tapd-go` 重新路由到对应 skill。
 - **本 skill 依赖 `mcp__tapd__*` 工具**。TAPD 域默认只挂载 8 个域（workspace / iteration / user / story / bug / task / comment / utility）；批量更新工具（`tapd_batch_update_stories` / `tapd_batch_update_bugs` / `tapd_batch_update_tasks`）及批量读取工具（`tapd_batch_fetch_*`）在默认域内。**注意当前环境无独立 `batch` 工具集**；若提示工具未挂载，用 `mcp__tapd__tapd_discover_tools` 激活 `story` / `bug` / `task` 域（必要时 `all`）再重试。
 - **最高风险写操作**：遵守铁律——**禁止无预览直接写、禁止无人确认自动执行**。dry-run → 确认 → 分批写 → 回读 → 回滚说明，一步不省。
 - 全程中文输出。
@@ -107,4 +107,4 @@ metadata:
 - 枚举字段不确定先查字段信息工具，不硬猜；筛选条件与数量统计口径保持一致。
 - `TAPD_NICK_NAME` 影响 update 类工具归属，未配置优先排查。
 - 强烈建议**先在测试项目演练**，确认影响面无误后再对生产执行；命中面过大时主动建议缩小条件。
-- 本 skill 只做批量更新/规整；用户要"新建一批工作项"时提示交给 `tapd-router` 重新路由到创建 skill。
+- 本 skill 只做批量更新/规整；用户要"新建一批工作项"时提示交给 `tapd-go` 重新路由到创建 skill。
