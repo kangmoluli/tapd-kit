@@ -1,6 +1,8 @@
 ---
 name: tapd-go
 description: TAPD 能力路由层（模型自动触发）。凡涉及 TAPD、需求、缺陷、任务、迭代、迭代规划与进度、工时录入与统计、跨模块检索、文档/Wiki 同步、批量变更、待办、会议纪要归档、项目现状等问题，且需要实际调用工具去查询或修改 TAPD 数据（而非纯概念问答）时，自动触发本 skill：识别用户意图 → 选中一个具体 TAPD 能力 skill → 读取其 SKILL.md → 转交执行。本 skill 自身不执行任何 TAPD 操作。
+metadata:
+  version: "1.0.0"
 ---
 
 # TAPD 能力路由（tapd-go）
