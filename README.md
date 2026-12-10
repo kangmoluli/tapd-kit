@@ -46,15 +46,15 @@ npx skills add kangmoluli/tapd-kit --skill '*' -a '*' -g -y
 | 名称 | 一句话职责 |
 | --- | --- |
 | `tapd-go` | 自动识别意图并转交给合适的 skill，无需手动点名 |
-| `tapd-meeting-archive` | 把会议纪要与附件归档到指定项目 |
-| `tapd-project-brief` | 解读项目现状，输出概览与风险摘要 |
-| `tapd-my-todo` | 跨项目聚合成员的待办与逾期工作项 |
-| `tapd-workitem-create` | 标准化创建单条需求、缺陷或任务 |
-| `tapd-iteration-plan` | 建迭代、批量分配需求、跟踪完成率 |
-| `tapd-timesheet` | 查询、汇总与录入工时 |
-| `tapd-cross-search` | 跨需求、缺陷、任务与 Wiki 检索并汇总 |
-| `tapd-doc-sync` | 本地文件与 TAPD Wiki / 文档双向同步 |
-| `tapd-batch-update` | 批量变更与数据规整，先预览再确认 |
+| `meeting-archive` | 把会议纪要与附件归档到指定项目 |
+| `project-brief` | 解读项目现状，输出概览与风险摘要 |
+| `my-todo` | 跨项目聚合成员的待办与逾期工作项 |
+| `workitem-create` | 标准化创建单条需求、缺陷或任务 |
+| `iteration-plan` | 建迭代、批量分配需求、跟踪完成率 |
+| `timesheet` | 查询、汇总与录入工时 |
+| `cross-search` | 跨需求、缺陷、任务与 Wiki 检索并汇总 |
+| `doc-sync` | 本地文件与 TAPD Wiki / 文档双向同步 |
+| `batch-update` | 批量变更与数据规整，先预览再确认 |
 
 ## 快速上手
 
