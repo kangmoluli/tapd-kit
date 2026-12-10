@@ -10,7 +10,7 @@ metadata:
 ## 0. 职责边界（先读）
 
 - **本 skill 只负责一件事**：TAPD 工时的查询/汇总统计与录入。
-- 遇到非本职责的意图（例如"解读项目现状""查我的待办""建需求/改状态""批量改字段"），**不要在本 skill 里硬做**：说明本 skill 只做工时，并提示用户交给 `tapd-router` 重新路由到对应 skill。
+- 遇到非本职责的意图（例如"解读项目现状""查我的待办""建需求/改状态""批量改字段"），**不要在本 skill 里硬做**：说明本 skill 只做工时，并提示用户交给 `tapd-go` 重新路由到对应 skill。
 - **本 skill 依赖 `mcp__tapd__*` 工具**。TAPD 域默认只挂载 8 个域（workspace / iteration / user / story / bug / task / comment / utility），**timesheet 域不在默认挂载内**。开始任何工时操作前先执行 `mcp__tapd__tapd_discover_tools` 激活 `timesheet` 域（幂等，重复调用 added=0）；若工具提示未挂载/未授权，再激活 `user` 等域。
 - **写操作要保守**：录入工时属写操作，执行前必须向用户确认「人员 + 日期 + 时长 + 关联实体」；先查后写、超限需用户确认。
 - 全程中文输出。
@@ -92,4 +92,4 @@ metadata:
 - `TAPD_NICK_NAME` 影响创建/录入类工具的归属，未配置会报"创建人未配置"，优先排查。
 - 只用工时域工具：`create_timesheet` / `get_timesheets` / `get_timesheet_count` / `update_timesheet` / `delete_timesheets`；`save_time_relations` 是需求前后置关系工具，不要在它上面硬传工时参数。
 - 查询与录入口径（时间段、时长单位、是否含未关联工时）保持一致，报告里写明。
-- 本 skill 只做工时；用户要"按工时算进度/成本"等超出范围的统计时，说明并提示交给 `tapd-router` 重新路由。
+- 本 skill 只做工时；用户要"按工时算进度/成本"等超出范围的统计时，说明并提示交给 `tapd-go` 重新路由。
