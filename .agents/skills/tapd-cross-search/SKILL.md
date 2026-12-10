@@ -10,7 +10,7 @@ metadata:
 ## 0. 职责边界（先读）
 
 - **本 skill 只负责一件事**：按关键词/过滤条件跨模块（需求、缺陷、任务、Wiki）检索并聚合成表。
-- 遇到非本职责的意图（例如"解读项目现状快照""查我的待办""建/改工作项""同步文档"），**不要在本 skill 里硬做**：说明本 skill 只做只读检索聚合，并提示用户交给 `tapd-router` 重新路由到对应 skill。
+- 遇到非本职责的意图（例如"解读项目现状快照""查我的待办""建/改工作项""同步文档"），**不要在本 skill 里硬做**：说明本 skill 只做只读检索聚合，并提示用户交给 `tapd-go` 重新路由到对应 skill。
 - **本 skill 依赖 `mcp__tapd__*` 工具**。TAPD 域默认只挂载 8 个域（workspace / iteration / user / story / bug / task / comment / utility）；`get_stories` / `get_bugs` / `get_tasks` 即在默认域内，**Wiki 检索需 `wiki` 域**。若提示工具未挂载/未授权，先执行 `tapd_discover_tools` 激活 `wiki` 等域再重试（幂等）。
 - **只读、零风险**：不新增、修改、删除任何数据；可放心执行。
 - **口径必须一致**：涉及"待办/逾期/统计口径"时，严格沿用 `tapd-project-brief` 与 `tapd-my-todo` 的定义（见第 3.4 节），不要另立标准。
@@ -91,7 +91,7 @@ metadata:
 
 - **TAPD Wiki API 不支持全文检索**：`get_wikis` 只能按标题/元数据过滤，正文关键词需在本地用 `tapd_html_to_md` 转换后做文本匹配（本地过滤），不要期望服务端按正文命中。
 - **跨项目必须逐个查**：先 `get_user_projects` 拿项目列表，对每个 workspace_id 分别扇出查询再汇总；失败项目单独列出。
-- **纯只读零风险**：绝不调用任何 `create_*` / `update_*` / `delete_*` / `upload_*` 工具；用户想"顺手改几条"时说明超出职责，提示交给 `tapd-router` 重新路由。
+- **纯只读零风险**：绝不调用任何 `create_*` / `update_*` / `delete_*` / `upload_*` 工具；用户想"顺手改几条"时说明超出职责，提示交给 `tapd-go` 重新路由。
 - 正文一律先 `tapd_html_to_md` 再消费，控制 token；分页翻完保证完整。
 - 待办/逾期/统计口径严格沿用 `tapd-project-brief` 与 `tapd-my-todo`，不要在不同分组用不同标准。
 - 关键词太宽泛导致命中过多时，先向用户收紧条件（加状态/时间范围）再跑，避免超大报表。
