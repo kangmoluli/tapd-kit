@@ -10,7 +10,7 @@ metadata:
 ## 0. 职责边界（先读）
 
 - **本 skill 只负责一件事**：本地文件（docx/md）与 TAPD Wiki 页 / 文档菜单之间的双向同步（读回 → 比对 → 确认 → 写入 → 校验）。
-- 遇到非本职责的意图（例如"解读项目现状""查我的待办""建需求/改状态""跨模块检索""批量改字段"），**不要在本 skill 里硬做**：说明本 skill 只做文档同步，并提示用户交给 `tapd-router` 重新路由到对应 skill。
+- 遇到非本职责的意图（例如"解读项目现状""查我的待办""建需求/改状态""跨模块检索""批量改字段"），**不要在本 skill 里硬做**：说明本 skill 只做文档同步，并提示用户交给 `tapd-go` 重新路由到对应 skill。
 - **本 skill 依赖 `mcp__tapd__*` 工具**。TAPD 域默认只挂载 8 个域（workspace / iteration / user / story / bug / task / comment / utility），**Wiki 在 `wiki` 域、文档菜单在 `attachment`/utility 相关工具**。若提示工具未挂载/未授权，先执行 `tapd_discover_tools` 激活 `wiki` / `attachment` 域再重试（幂等）。
 - **写操作要保守**：**先读后写、必须用户确认**——不确认不更新、不确认不上传；上传与覆盖都是高风险写。
 - 全程中文输出。
@@ -102,4 +102,4 @@ curl -X POST "https://api.tapd.cn/documents/upload" \
 - **保留历史版本说明**：更新时写 `note`，便于追溯与回滚。
 - `TAPD_NICK_NAME` 影响 update/create 类工具归属，未配置优先排查。
 - `tapd_html_to_md` 只用于消费正文省 token；回读校验用它转回 Markdown 比对。
-- 本 skill 只做文档/Wiki 同步；用户要"归档会议纪要+附件"时提示交给 `tapd-router` 重新路由到归档 skill（新建场景），本 skill 侧重已有目标的同步更新。
+- 本 skill 只做文档/Wiki 同步；用户要"归档会议纪要+附件"时提示交给 `tapd-go` 重新路由到归档 skill（新建场景），本 skill 侧重已有目标的同步更新。
