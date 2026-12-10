@@ -36,7 +36,7 @@ npx skills add kangmoluli/tapd-kit --skill '*' -a '*' -g -y
 
 ### 其他安装方式（可选）
 
-- 只装单个 skill：`npx skills add kangmoluli/tapd-kit --skill tapd-router -y`
+- 只装单个 skill：`npx skills add kangmoluli/tapd-kit --skill tapd-go -y`
 - 只装到当前项目：`npx skills add kangmoluli/tapd-kit --skill '*' -a '*' -y`
 - 指定某个 Agent：`npx skills add kangmoluli/tapd-kit --skill '*' -a zcode -y`
 - 查看已安装：`npx skills list`
@@ -45,7 +45,7 @@ npx skills add kangmoluli/tapd-kit --skill '*' -a '*' -g -y
 
 | 名称 | 一句话职责 |
 | --- | --- |
-| `tapd-router` | 自动识别意图并转交给合适的 skill，无需手动点名 |
+| `tapd-go` | 自动识别意图并转交给合适的 skill，无需手动点名 |
 | `tapd-meeting-archive` | 把会议纪要与附件归档到指定项目 |
 | `tapd-project-brief` | 解读项目现状，输出概览与风险摘要 |
 | `tapd-my-todo` | 跨项目聚合成员的待办与逾期工作项 |
