@@ -1,0 +1,17 @@
+# 依赖
+node_modules/
+
+# skills CLI 安装锁文件（团队协作时可提交以固定 skill 版本，按需移除本行）
+skills-lock.json
+
+# 日志
+*.log
+
+# 系统 / 编辑器文件
+.DS_Store
+Thumbs.db
+
+# 环境变量（内含令牌，严禁提交）
+.env
+
+# 注意：不要忽略 .agents/skills/，这些 skill 是本仓库的核心内容，必须提交。
